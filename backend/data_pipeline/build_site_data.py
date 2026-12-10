@@ -35,6 +35,7 @@ CACHE = ROOT / "cache"
 OUT = ROOT.parent / "frontend" / "public" / "data"
 
 DRY = ["SOFT", "MEDIUM", "HARD"]
+WET = ["INTERMEDIATE", "WET"]
 SHORT = {"SOFT": "S", "MEDIUM": "M", "HARD": "H", "INTERMEDIATE": "I", "WET": "W"}
 KEY = ["race_id", "driver_code", "lap_number"]
 # FastF1 track status codes
@@ -343,10 +344,12 @@ def main() -> None:
         laps["clean"] = cand & (laps["lap_time_secs"] <= 1.07 * laps["driver_code"].map(med))
 
         model = fit_pace_model(laps, rng)
-        if model and (~laps["compound"].isin(DRY)).mean() > 0.1:
+        # wet share counts laps on intermediates or wets only; a lap whose tyre is
+        # unknown is not evidence of rain
+        wet_share = float(laps["compound"].isin(WET).mean())
+        if model and wet_share > 0.1:
             model["quality"] = "mixed"  # wet-to-dry race: track evolution dominates
         pit_loss, pit_n = estimate_pit_loss(laps)
-        wet_share = float((~laps["compound"].isin(DRY)).mean())
 
         # classification on the road: final value of the timing position stream,
         # falling back to laps completed then last recorded position
@@ -364,7 +367,16 @@ def main() -> None:
             ref = (l0, e0, (e1 - e0) / (l1 - l0))
 
         best_s = {k: laps.loc[laps["clean"], k].min() for k in ("s1", "s2", "s3")}
-        fastest = laps.loc[laps["lap_time_secs"].idxmin()]
+        # fastest lap: green-flag laps only. Laps under a red flag, safety car or VSC
+        # can carry broken timing (Zandvoort 2026 lap 4 read 55.3 s), and none is
+        # plausible below 95% of the best clean lap.
+        floor = 0.95 * laps.loc[laps["clean"], "lap_time_secs"].min() if laps["clean"].any() else 0
+
+        def timed(frame: pd.DataFrame) -> pd.DataFrame:
+            t = frame[~frame["neutral"] & (frame["lap_time_secs"] >= floor)]
+            return t if len(t) else frame.dropna(subset=["lap_time_secs"])
+
+        fastest = timed(laps).loc[lambda t: t["lap_time_secs"].idxmin()]
         clean_med = laps[laps["clean"]].groupby("driver_code")["lap_time_secs"].agg(["median", "size"])
         best_med = clean_med.loc[clean_med["size"] >= 8, "median"].min() if len(clean_med) else np.nan
 
@@ -405,7 +417,7 @@ def main() -> None:
                 ]
             cm = clean_med.loc[code] if code in clean_med.index else None
             pace = float(cm["median"]) if cm is not None and cm["size"] >= 8 else None
-            best = dl.loc[dl["lap_time_secs"].idxmin()]
+            best = timed(dl).loc[lambda t: t["lap_time_secs"].idxmin()]
             drivers_out.append(
                 {
                     "code": code,

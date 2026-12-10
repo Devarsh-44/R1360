@@ -142,13 +142,32 @@ def fetch_race(year: int, rnd: int, name: str, race_utc: pd.Timestamp, sessions:
     return path
 
 
+# OpenF1 can publish a race before every stint has its tyre compound. A saved race
+# with a blank compound is downloaded again on each run for this long after the race.
+REFRESH_WINDOW = timedelta(days=14)
+
+
+def needs_refresh(path: Path, race_utc: pd.Timestamp, now: datetime | None = None) -> bool:
+    """True if a saved race still has stints without a tyre compound and is recent enough
+    that OpenF1 may since have filled them in."""
+    now = now or datetime.now(timezone.utc)
+    if race_utc.to_pydatetime() + REFRESH_WINDOW < now:
+        return False
+    return any(s.get("compound") is None for s in load(path)["stints"])
+
+
 def fetch_missing(first: int = FIRST_SEASON, last: int | None = None) -> list[Path]:
-    """Download every finished race from `first` to `last` that has no snapshot yet."""
+    """Download every finished race from `first` to `last` that has no snapshot yet,
+    and download again a recent one whose tyre data was still incomplete."""
     last = last or datetime.now(timezone.utc).year
     new = []
     for year in range(first, last + 1):
         sched = schedule(year)
-        todo = [r for r in sched.itertuples() if finished(r.race_utc) and not snap_path(year, r.round, r.name).exists()]
+        todo = [
+            r for r in sched.itertuples()
+            if finished(r.race_utc)
+            and (not snap_path(year, r.round, r.name).exists() or needs_refresh(snap_path(year, r.round, r.name), r.race_utc))
+        ]
         if not todo:
             log.info(f"{year}: up to date")
             continue
