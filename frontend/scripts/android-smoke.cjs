@@ -5,6 +5,7 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 
 const PKG = "io.github.devarsh44.ri360";
+const MIN_WEBVIEW = 111; // android.minWebViewVersion in capacitor.config.ts
 const [apk, shots] = process.argv.slice(2);
 fs.mkdirSync(shots, { recursive: true });
 const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 1 << 26 });
@@ -25,16 +26,29 @@ const coldStart = () => {
 (async () => {
   adb("install", "-r", apk);
   adb("logcat", "-c");
-  const [device] = await _android.devices();
-  device.setDefaultTimeout(60000);
-  const open = async () => (await device.webView({ pkg: PKG })).page();
+  let device;
+  // A new connection each time: a restarted app has a new WebView.
+  const open = async () => {
+    if (device) await device.close();
+    [device] = await _android.devices();
+    device.setDefaultTimeout(60000);
+    return (await device.webView({ pkg: PKG })).page();
+  };
 
   const first = coldStart();
   let page = await open();
   const errors = [];
   const listen = (p) => p.on("pageerror", (e) => errors.push(String(e)));
   listen(page);
-  console.log("INFO  WebView", await page.evaluate(() => navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0]));
+  const webview = await page.evaluate(() => Number((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1]));
+  console.log("INFO  WebView version", webview);
+  if (webview < MIN_WEBVIEW) {
+    await sleep(3000);
+    shoot("01-update-webview");
+    check("old WebView: asks for an update instead of a blank screen", (await page.evaluate(() => document.body.innerText)).includes("One quick update needed"));
+    await device.close();
+    process.exit(failed.length ? 1 : 0);
+  }
   await page.waitForSelector(".intro", { timeout: 30000 });
   check("first launch shows the welcome intro", true, `activity in ${first} ms`);
   await page.waitForSelector(".intro-start", { timeout: 15000 });
@@ -47,11 +61,12 @@ const coldStart = () => {
     await page.evaluate((h) => { location.hash = `#/${h}`; }, tab);
     await sleep(2500);
     const s = await page.evaluate(() => ({
-      over: document.documentElement.scrollWidth - innerWidth,
+      over: document.documentElement.scrollWidth - screen.width, // innerWidth grows with the page, so it hides overflow
+      size: JSON.stringify({ inner: innerWidth, screen: screen.width, doc: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth, dpr: devicePixelRatio, scale: visualViewport.scale, focus: document.hasFocus(), vis: document.visibilityState }),
       title: document.querySelector("main h1")?.innerText ?? "",
       broken: /could not be loaded|Off track/i.test(document.querySelector("main").innerText),
     }));
-    check(`page "${tab || "overview"}" opens`, !!s.title && !s.broken && s.over <= 0, s.title.replace(/\s+/g, " ").slice(0, 50) + (s.over > 0 ? `, ${s.over}px too wide` : ""));
+    check(`page "${tab || "overview"}" opens`, !!s.title && !s.broken && s.over <= 0, s.title.replace(/\s+/g, " ").slice(0, 50) + (s.over > 0 ? `, ${s.over}px too wide` : "") + ` ${s.size}`);
     shoot(`02-${tab.replace("/", "-") || "overview"}`);
   }
 
@@ -67,7 +82,7 @@ const coldStart = () => {
   adb("shell", "settings", "put", "system", "user_rotation", "1");
   await sleep(3000);
   shoot("03-landscape");
-  check("survives rotation", (await page.evaluate(() => location.hash + document.documentElement.scrollWidth + (document.documentElement.scrollWidth <= innerWidth))).endsWith("true"));
+  check("survives rotation", (await page.evaluate(() => location.hash + (document.documentElement.scrollWidth <= screen.width))).endsWith("true"));
   adb("shell", "settings", "put", "system", "user_rotation", "0");
   await sleep(1500);
 

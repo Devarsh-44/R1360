@@ -6,6 +6,10 @@ const config: CapacitorConfig = {
   appId: "io.github.devarsh44.ri360",
   appName: "RI360",
   webDir: "dist",
+  // The app needs Chrome 111 or newer inside Android's WebView. Phones with an older one get a page
+  // that says how to update it, instead of a blank screen.
+  server: { errorPath: "update-webview.html" },
+  android: { minWebViewVersion: 111 },
   plugins: {
     SystemBars: {
       // Android: draw edge to edge and expose --safe-area-inset-* to CSS.
