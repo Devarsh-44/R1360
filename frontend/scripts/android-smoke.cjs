@@ -62,11 +62,12 @@ const coldStart = () => {
     await sleep(2500);
     const s = await page.evaluate(() => ({
       over: document.documentElement.scrollWidth - screen.width, // innerWidth grows with the page, so it hides overflow
-      size: JSON.stringify({ inner: innerWidth, screen: screen.width, doc: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth, dpr: devicePixelRatio, scale: visualViewport.scale, focus: document.hasFocus(), vis: document.visibilityState }),
+      fits: innerWidth === screen.width && visualViewport.scale === 1,
+      size: `window ${innerWidth}, screen ${screen.width}, page ${document.documentElement.scrollWidth}, zoom ${visualViewport.scale}`,
       title: document.querySelector("main h1")?.innerText ?? "",
       broken: /could not be loaded|Off track/i.test(document.querySelector("main").innerText),
     }));
-    check(`page "${tab || "overview"}" opens`, !!s.title && !s.broken && s.over <= 0, s.title.replace(/\s+/g, " ").slice(0, 50) + (s.over > 0 ? `, ${s.over}px too wide` : "") + ` ${s.size}`);
+    check(`page "${tab || "overview"}" opens`, !!s.title && !s.broken && s.over <= 0 && s.fits, s.title.replace(/\s+/g, " ").slice(0, 50) + (s.over > 0 || !s.fits ? `: ${s.size}` : ""));
     shoot(`02-${tab.replace("/", "-") || "overview"}`);
   }
 

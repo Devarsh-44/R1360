@@ -83,19 +83,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
-            adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
             NODE_PATH=/tmp/pw/node_modules node frontend/scripts/android-smoke.cjs app-debug.apk shots
-      - name: Debug thumbnails
-        if: always()
-        run: |
-          python3 -m pip install -q pillow --break-system-packages
-          python3 - <<'PY'
-          import base64, glob, io
-          from PIL import Image
-          for f in sorted(glob.glob("shots/*.png")):
-              im = Image.open(f).convert("RGB"); im.thumbnail((220, 480)); b = io.BytesIO(); im.save(b, "JPEG", quality=55)
-              print("THUMB", f, base64.b64encode(b.getvalue()).decode())
-          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
