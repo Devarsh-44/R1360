@@ -29,6 +29,7 @@ Race traces, tyre strategies, a fitted pace model for every race, and a strategy
 | **Overview** | Headline findings from the data: what a pit stop costs at each circuit, how fast each tyre compound wears, and who dominated each season. |
 | **Races** | Every race since 2019 (2021 has rounds 1–7 only, see below). Each one has a race trace, lap times, running order, every driver's tyre stints, the results with clean-air pace, best sectors, and a pace model checked against the real laps. |
 | **Strategy lab** | Choose a race and a driver, plan the stints yourself, and see the predicted race time lap by lap. It also finds the fastest one-stop and two-stop plans. |
+| **Race replay** | Take a driver's real race, change the tyres or the lap of each stop, and see where they would have finished against the team's real call. Safety cars and rivals stay as they were, and every what-if has its own link. |
 | **Seasons** | A heat map of every driver's result, or pace, in every round. |
 | **Method** | How the data was cleaned and checked, how the model works, and its limits. |
 
@@ -85,7 +86,7 @@ R1360/
 ├── frontend/                 The website (React + TypeScript + Vite)
 │   ├── public/data/          Race data the site reads (generated, see below)
 │   └── src/
-│       ├── pages/            Overview, Races, Race, Strategy lab, Seasons, Method
+│       ├── pages/            Overview, Races, Race, Strategy lab, Race replay, Seasons, Method
 │       ├── charts/           Hand-built SVG charts
 │       ├── lib/              Data loading, formatting, pace model, routing
 │       └── styles/           RI360 design tokens and styles

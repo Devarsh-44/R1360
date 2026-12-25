@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Compound, RaceDriver, Stint } from "./lib/data";
 import { COMPOUND_NAME } from "./lib/data";
 import { signed } from "./lib/format";
@@ -16,6 +16,7 @@ const NAV: [string, string][] = [
   ["races", "Races"],
   ["stories", "Stories"],
   ["lab", "Strategy lab"],
+  ["replay", "Race replay"],
   ["seasons", "Seasons"],
   ["method", "Method"],
 ];
@@ -42,13 +43,19 @@ function useTheme(): [Theme, () => void] {
 
 export function Header({ section }: { section: string }) {
   const [theme, toggle] = useTheme();
+  const nav = useRef<HTMLElement>(null);
+  // on narrow screens the menu scrolls sideways: keep the current page in view
+  useEffect(() => {
+    const el = nav.current, a = el?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (el && a) el.scrollLeft = a.offsetLeft - el.offsetLeft - (el.clientWidth - a.clientWidth) / 2;
+  }, [section]);
   return (
     <header className="site-header">
       <div className="wrap">
         <a className="brand" href="#/" aria-label="RI360 home">
           <Wordmark height={30} />
         </a>
-        <nav className="nav" aria-label="Main">
+        <nav className="nav" aria-label="Main" ref={nav}>
           {NAV.map(([path, label]) => (
             <a key={path} href={`#/${path}`} aria-current={section === path ? "page" : undefined}>
               {label}

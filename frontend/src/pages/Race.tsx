@@ -6,6 +6,7 @@ import type { Compound, Index, Race as RaceT, RaceDriver } from "../lib/data";
 import { COMPOUND_NAME, compoundAt, shortName, useRace } from "../lib/data";
 import { dateLong, lapTime, median, secs, signed, stopsLabel } from "../lib/format";
 import { predictLap } from "../lib/model";
+import { replayBlocker } from "../lib/replay";
 import { href, replace } from "../lib/router";
 import { RaceStory, StoryLink } from "../Story";
 import { Delta, DriverTag, ErrorNote, Loading, Seg, StintBar } from "../ui";
@@ -495,6 +496,11 @@ function ModelCard({ race, driver }: { race: RaceT; driver: RaceDriver }) {
       <a className="ri-btn ri-btn--primary" style={{ marginTop: 16 }} href={href("lab", { race: race.id, driver: driver.code })}>
         Simulate strategies for {driver.code}
       </a>
+      {replayBlocker(race, driver) == null && (
+        <a className="ri-btn ri-btn--secondary" style={{ marginTop: 8 }} href={href("replay", { race: race.id, driver: driver.code })}>
+          Replay the race with another call
+        </a>
+      )}
     </div>
   );
 }

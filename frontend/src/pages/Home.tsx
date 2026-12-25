@@ -192,9 +192,10 @@ export function Home({ index }: { index: Index }) {
       </section>
 
       <section className="wrap section" style={{ paddingTop: 64 }}>
-        <div className="grid g-3">
+        <div className="grid g-4">
           <Entry href="#/races" k="Races" t="Every Grand Prix, lap by lap" d={`Race traces, tyre strategies, sector times and the fitted pace model for ${totals.races} races.`} />
           <Entry href="#/lab" k="Strategy lab" t="Re-run the race on other tyres" d="Build a plan stint by stint, see the predicted race time and the optimal one- and two-stop." />
+          <Entry href="#/replay" k="Race replay" t="Overrule the pit wall" d="Take one driver's real race, change the tyre call, and see where they would have finished." />
           <Entry href="#/seasons" k="Seasons" t={`${seasons.length} years on one grid`} d={`Results and clean-air pace for every driver, every round, ${span}.`} />
         </div>
       </section>

@@ -83,7 +83,8 @@ export function Method({ index }: { index: Index }) {
           <p>
             <code>data_pipeline/build_site_data.py</code> writes the result as a 4.6 MB bundle of static JSON: one index and one file per race. This site is React and TypeScript with hand-built SVG charts
             (d3 scales only), styled entirely from the RI360 design system's tokens, in a light “paper” and dark “pit wall” theme. The strategy lab evaluates the fitted equation in the browser and
-            searches every one- and two-stop plan exhaustively.
+            searches every one- and two-stop plan exhaustively. The race replay starts from a driver's real lap times instead and changes only the tyre-wear and pit-stop terms, so the team's own plan
+            always gives back the real result.
           </p>
           <h2 className="headline" style={{ marginTop: 32 }}>Limits</h2>
           <p>

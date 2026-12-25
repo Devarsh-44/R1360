@@ -11,6 +11,7 @@ import { Lab } from "./pages/Lab";
 import { Method } from "./pages/Method";
 import { RacePage } from "./pages/Race";
 import { Races } from "./pages/Races";
+import { Replay } from "./pages/Replay";
 import { Seasons } from "./pages/Seasons";
 import { Stories } from "./pages/Stories";
 import "./styles/tokens.css";
@@ -23,6 +24,7 @@ const TITLES: Record<string, string> = {
   stories: "Race stories | RI360",
   race: "Race analysis | RI360",
   lab: "Strategy lab | RI360",
+  replay: "Race replay | RI360",
   seasons: "Seasons | RI360",
   method: "Method | RI360",
 };
@@ -54,6 +56,7 @@ function App() {
   else if (section === "race" && int(path[1]) != null) page = <RacePage index={index} id={int(path[1])!} a={query.get("a")} b={query.get("b")} story={path[2] === "story"} />;
   else if (section === "stories") page = <Stories index={index} />;
   else if (section === "lab") page = <Lab index={index} raceId={int(query.get("race"))} driver={query.get("driver")} />;
+  else if (section === "replay") page = <Replay index={index} raceId={int(query.get("race"))} driver={query.get("driver")} rival={query.get("rival")} plan={query.get("plan")} />;
   else if (section === "seasons") page = <Seasons index={index} year={int(query.get("y"))} />;
   else if (section === "method") page = <Method index={index} />;
   else if (section === "") page = <Home index={index} />;
@@ -72,7 +75,7 @@ function App() {
       {/* in the app each page fades in like a native screen; the website renders pages as before */}
       <main id="main" tabIndex={-1} style={{ outline: "none" }} key={NATIVE ? key : undefined} className={NATIVE ? "page-in" : undefined}>{page}</main>
       <Footer generated={index?.generated} />
-      <TabBar section={section === "race" ? "races" : section} />
+      <TabBar section={section === "race" ? "races" : section === "replay" ? "lab" : section} />
       {NATIVE && <PullToRefresh />}
       {intro && index && <Onboarding index={index} onDone={() => setIntro(false)} />}
     </>
