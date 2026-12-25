@@ -219,7 +219,7 @@ function ReplayView({ race, d, rivalCode, planParam }: { race: Race; d: RaceDriv
                     </div>
                     <span className="caption mono">{r.pits.length ? `stop lap ${r.pits.join(", ")}` : "no stop"}</span>
                     {(id === "planned" || id === "hindsight") && !sameStints(r.plan, plan) && (
-                      <button className="ri-btn ri-btn--ghost ri-btn--sm" aria-label={`Use ${name.toLowerCase()}`} onClick={() => go(r.plan)}>Use this</button>
+                      <button className="ri-btn ri-btn--ghost ri-btn--sm" aria-label={`Use this: ${name.toLowerCase()}`} onClick={() => go(r.plan)}>Use this</button>
                     )}
                   </div>
                 </div>

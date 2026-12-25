@@ -66,6 +66,8 @@ button { font: inherit; color: inherit; }
 /* ---------- layout ---------- */
 .wrap { width: 100%; max-width: 1240px; margin: 0 auto; padding-left: max(var(--space-4), env(safe-area-inset-left, 0px)); padding-right: max(var(--space-4), env(safe-area-inset-right, 0px)); }
 @media (min-width: 720px) { .wrap { padding-left: max(var(--space-6), env(safe-area-inset-left, 0px)); padding-right: max(var(--space-6), env(safe-area-inset-right, 0px)); } }
+/* keeps the footer below the fold while data loads, so nothing jumps when it arrives */
+#main { min-height: 100vh; }
 .section { padding-top: var(--space-7); padding-bottom: var(--space-7); }
 .section + .section { padding-top: 0; }
 .stack > * + * { margin-top: var(--space-5); }
@@ -280,14 +282,16 @@ input[type="range"] { accent-color: var(--race-red); width: 100%; }
 
 .band { background: var(--surface-inverse); color: var(--text-inverse); }
 .band .muted, .band .caption, .band .label { color: color-mix(in srgb, var(--text-inverse) 72%, transparent); }
-.band .kicker { color: var(--race-red); }
-[data-theme="pit"] .band .kicker, [data-theme="dark"] .band .kicker { color: #b01c15; }
+/* the band is dark on paper and light on the pit wall, so its red flips the other way */
+.band { --band-red: #ff5a4a; }
+[data-theme="pit"] .band, [data-theme="dark"] .band { --band-red: #b01c15; }
+.band .kicker { color: var(--band-red); }
 
 .pipeline { display: grid; gap: 2px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); background: var(--line-subtle); border: 1px solid var(--line-subtle); border-radius: var(--radius-lg); overflow: hidden; }
 .pipeline > div { background: var(--surface-card); padding: var(--space-5); }
 .band .pipeline { background: color-mix(in srgb, var(--text-inverse) 18%, transparent); border-color: color-mix(in srgb, var(--text-inverse) 18%, transparent); }
 .band .pipeline > div { background: var(--surface-inverse); }
-.pipeline .step { font: 800 40px/40px var(--font-display); color: var(--race-red); }
+.pipeline .step { font: 800 40px/40px var(--font-display); color: var(--band-red, var(--race-red)); }
 
 /* ---------- race page ---------- */
 .race-hero { padding: var(--space-6) 0 var(--space-5); border-bottom: 1px solid var(--line-subtle); }
@@ -427,6 +431,7 @@ input[type="range"] { accent-color: var(--race-red); width: 100%; }
 /* ---------------------------------------------------------------- stories page */
 .story-latest { position: relative; display: grid; gap: var(--space-2); margin-top: var(--space-6); padding: var(--space-5); border-radius: var(--radius-lg); background: var(--surface-inverse); color: var(--text-inverse); text-decoration: none; max-width: 560px; }
 .story-latest .kicker { color: #ff7a6d; }
+[data-theme="pit"] .story-latest .kicker, [data-theme="dark"] .story-latest .kicker { color: #b01c15; }
 .story-latest-title { font: 800 clamp(36px, 9vw, 56px)/.95 var(--font-display); text-transform: uppercase; padding-right: 56px; }
 .story-latest-meta { display: flex; align-items: center; gap: var(--space-2); font: 400 15px/22px var(--font-ui); }
 .story-latest-meta .ri-pill { background: var(--text-inverse); color: var(--surface-inverse); }

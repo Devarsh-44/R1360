@@ -1,0 +1,113 @@
+// Installs the app on the connected emulator or phone and checks it the way a first user would.
+// Usage: node scripts/android-smoke.cjs <app-debug.apk> <screenshot folder>
+const { _android } = require("playwright-core");
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+
+const PKG = "io.github.devarsh44.ri360";
+const [apk, shots] = process.argv.slice(2);
+fs.mkdirSync(shots, { recursive: true });
+const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 1 << 26 });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const shoot = (name) => fs.writeFileSync(`${shots}/${name}.png`, execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 1 << 26 }));
+
+const failed = [];
+const check = (name, ok, detail = "") => {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
+  if (!ok) failed.push(name);
+};
+const running = () => { try { return adb("shell", "pidof", PKG).trim(); } catch { return ""; } };
+const coldStart = () => {
+  adb("shell", "am", "force-stop", PKG);
+  return Number(/TotalTime: (\d+)/.exec(adb("shell", "am", "start", "-W", "-n", `${PKG}/.MainActivity`))?.[1]);
+};
+
+(async () => {
+  adb("install", "-r", apk);
+  adb("logcat", "-c");
+  const [device] = await _android.devices();
+  device.setDefaultTimeout(60000);
+  const open = async () => (await device.webView({ pkg: PKG })).page();
+
+  const first = coldStart();
+  let page = await open();
+  const errors = [];
+  const listen = (p) => p.on("pageerror", (e) => errors.push(String(e)));
+  listen(page);
+  console.log("INFO  WebView", await page.evaluate(() => navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0]));
+  await page.waitForSelector(".intro", { timeout: 30000 });
+  check("first launch shows the welcome intro", true, `activity in ${first} ms`);
+  await page.waitForSelector(".intro-start", { timeout: 15000 });
+  await sleep(1500);
+  shoot("01-welcome");
+  await page.evaluate(() => document.querySelector(".intro-start").click());
+  await page.waitForSelector(".tabbar");
+
+  for (const tab of ["", "races", "stories", "lab", "seasons", "replay", "race/160", "method"]) {
+    await page.evaluate((h) => { location.hash = `#/${h}`; }, tab);
+    await sleep(2500);
+    const s = await page.evaluate(() => ({
+      over: document.documentElement.scrollWidth - innerWidth,
+      title: document.querySelector("main h1")?.innerText ?? "",
+      broken: /could not be loaded|Off track/i.test(document.querySelector("main").innerText),
+    }));
+    check(`page "${tab || "overview"}" opens`, !!s.title && !s.broken && s.over <= 0, s.title.replace(/\s+/g, " ").slice(0, 50) + (s.over > 0 ? `, ${s.over}px too wide` : ""));
+    shoot(`02-${tab.replace("/", "-") || "overview"}`);
+  }
+
+  await page.evaluate(() => { location.hash = "#/races"; });
+  await sleep(1000);
+  await page.evaluate(() => { location.hash = "#/race/36"; });
+  await sleep(1000);
+  adb("shell", "input", "keyevent", "4");
+  await sleep(1500);
+  check("back button returns to the previous page", (await page.evaluate(() => location.hash)) === "#/races", await page.evaluate(() => location.hash));
+
+  adb("shell", "settings", "put", "system", "accelerometer_rotation", "0");
+  adb("shell", "settings", "put", "system", "user_rotation", "1");
+  await sleep(3000);
+  shoot("03-landscape");
+  check("survives rotation", (await page.evaluate(() => location.hash + document.documentElement.scrollWidth + (document.documentElement.scrollWidth <= innerWidth))).endsWith("true"));
+  adb("shell", "settings", "put", "system", "user_rotation", "0");
+  await sleep(1500);
+
+  adb("shell", "input", "keyevent", "3");
+  await sleep(1500);
+  adb("shell", "am", "start", "-n", `${PKG}/.MainActivity`);
+  await sleep(1500);
+  check("comes back from the background on the same page", (await page.evaluate(() => location.hash)) === "#/races");
+
+  const mem = /TOTAL(?: PSS)?:?\s+(\d+)/.exec(adb("shell", "dumpsys", "meminfo", PKG));
+  console.log("INFO  memory", mem ? `${Math.round(mem[1] / 1024)} MB` : "unknown");
+  await page.evaluate(() => { location.hash = "#/"; });
+  await sleep(1000);
+
+  adb("shell", "svc", "wifi", "disable");
+  adb("shell", "svc", "data", "disable");
+  await sleep(4000);
+  const cold = coldStart();
+  page = await open();
+  listen(page);
+  await page.waitForSelector("main h1", { timeout: 15000 });
+  await page.evaluate(() => { location.hash = "#/race/160"; });
+  await sleep(2500);
+  check("works with no network", /Grand Prix/i.test(await page.evaluate(() => document.querySelector("main h1")?.innerText ?? "")), `activity in ${cold} ms`);
+  shoot("04-offline");
+  adb("shell", "svc", "wifi", "enable");
+  adb("shell", "svc", "data", "enable");
+
+  const log = adb("logcat", "-d");
+  check("no crashes or freezes", !!running() && !new RegExp(`FATAL EXCEPTION[\\s\\S]{0,300}${PKG}|ANR in ${PKG}`).test(log));
+  check("no script errors", errors.length === 0, errors.slice(0, 3).join(" | "));
+  const console_ = log.split("\n").filter((l) => /Capacitor.*(E|error)|chromium.*(ERROR|Uncaught)/i.test(l) && / E /.test(l)).slice(0, 10);
+  if (console_.length) console.log("INFO  error log lines:\n" + console_.join("\n"));
+
+  await device.close();
+  console.log(failed.length ? `\n${failed.length} check(s) failed: ${failed.join(", ")}` : "\nAll checks passed");
+  process.exit(failed.length ? 1 : 0);
+})().catch((e) => {
+  try { shoot("99-failure"); } catch { /* emulator gone */ }
+  try { console.log(adb("logcat", "-d", "-t", "300").split("\n").filter((l) => /AndroidRuntime|chromium|Capacitor|FATAL/.test(l)).slice(-40).join("\n")); } catch { /* same */ }
+  console.error("FAIL ", e);
+  process.exit(1);
+});

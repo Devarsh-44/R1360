@@ -69,10 +69,12 @@ export function Stories({ index }: { index: Index }) {
             <h2 id={`stories-${year}`} className="title">{year} <span className="caption">{races.length} races</span></h2>
             <div className="stories-row">
               {races.map((r) => (
-                <a key={r.id} className={`story-chip${seen.has(r.id) ? " is-seen" : ""}`} href={href(`race/${r.id}/story`)} onClick={(e) => open(e, r.id)} aria-label={`${r.year} ${r.name} story, won by ${r.winner}${seen.has(r.id) ? ", watched" : ""}`}>
+                <a key={r.id} className={`story-chip${seen.has(r.id) ? " is-seen" : ""}`} href={href(`race/${r.id}/story`)} onClick={(e) => open(e, r.id)}>
+                  <span className="sr-only">{r.year} race story, won by </span>
                   <span className="story-ring"><span>{r.winner}</span></span>
                   <span className="story-chip-name">{shortName(r.name)}</span>
                   <span className="story-chip-round">R{r.round}</span>
+                  {seen.has(r.id) && <span className="sr-only">, watched</span>}
                 </a>
               ))}
             </div>

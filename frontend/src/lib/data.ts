@@ -121,9 +121,10 @@ const base = import.meta.env.BASE_URL;
 const cache = new Map<string, Promise<unknown>>();
 
 /**
- * Inside the app the data bundled at build time goes stale after the next race, so the app asks the
- * live site for the race list (revalidating with its ETag) and falls back to the bundled copy when
- * offline or slow; race files come from the bundle unless the race is newer than the build.
+ * Inside the app the data bundled at build time goes stale after the next race. The app opens on the
+ * bundled race list at once, so a weak signal never holds up the first screen, then asks the live
+ * site for a newer list and swaps it in. Pull-to-refresh asks the live site first. Race files come
+ * from the bundle unless the race is newer than the build.
  * The website just reads its own files.
  */
 const NATIVE = Capacitor.isNativePlatform();
@@ -144,7 +145,19 @@ async function fetchJson(url: string, init?: RequestInit, timeoutMs?: number): P
   }
 }
 
-function load<T>(path: string): Promise<T> {
+/** App start: once the bundled race list is on screen, swap in the live one if it is newer. */
+function updateFrom(path: string, shown: unknown, live: () => Promise<unknown>) {
+  const before = cache.get(path);
+  live()
+    .then((next) => {
+      if ((next as Index).generated <= (shown as Index).generated || cache.get(path) !== before) return;
+      cache.set(path, Promise.resolve(next));
+      notify();
+    })
+    .catch(() => undefined); // offline: the bundled list stays
+}
+
+function load<T>(path: string, liveFirst = false): Promise<T> {
   let p = cache.get(path);
   if (!p) {
     const local = () =>
@@ -153,10 +166,11 @@ function load<T>(path: string): Promise<T> {
       });
     const live = () => fetchJson(`${LIVE}data/${path}`, { cache: "no-cache" }, LIVE_TIMEOUT_MS);
     // A finished race never changes, so the bundled copy opens instantly; only races newer than the
-    // app's build come from the live site. The index (the list of races) always checks live first.
-    p = !NATIVE ? local() : path.startsWith("races/") ? local().catch(live) : live().catch(local);
+    // app's build come from the live site.
+    p = !NATIVE ? local() : liveFirst ? live().catch(local) : local().catch(live);
     p.catch(() => cache.delete(path));
     cache.set(path, p);
+    if (NATIVE && !liveFirst && !path.startsWith("races/")) p.then((shown) => updateFrom(path, shown, live)).catch(() => undefined);
   }
   return p as Promise<T>;
 }
@@ -164,6 +178,10 @@ function load<T>(path: string): Promise<T> {
 // refreshData() bumps this, and every mounted data hook fetches again (keeping what it shows until the new data lands)
 let version = 0;
 const listeners = new Set<() => void>();
+const notify = () => {
+  version++;
+  listeners.forEach((fn) => fn());
+};
 const subscribe = (fn: () => void) => {
   listeners.add(fn);
   return () => listeners.delete(fn);
@@ -172,9 +190,9 @@ const subscribe = (fn: () => void) => {
 /** Drop cached data and fetch everything on screen again (the app's pull-to-refresh). Resolves when the index is back. */
 export function refreshData(): Promise<unknown> {
   cache.clear();
-  version++;
-  listeners.forEach((fn) => fn());
-  return load("index.json").catch(() => null);
+  const index = load("index.json", true).catch(() => null);
+  notify();
+  return index;
 }
 
 type State<T> = { data: T | null; error: string | null };
