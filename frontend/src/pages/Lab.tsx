@@ -23,7 +23,8 @@ export function Lab({ index, raceId, driver }: { index: Index; raceId: number | 
           <div className="kicker">Strategy lab</div>
           <h1 className="display-l" style={{ marginTop: 8 }}>Re-run the race on other tyres</h1>
           <p className="lede">
-            Pick a race and a driver, build a plan stint by stint, and the race's fitted pace model predicts every lap. It also searches every one- and two-stop plan for the fastest.
+            Pick a race and a driver, build a plan stint by stint, and the race's fitted pace model predicts every lap. It also searches every one- and two-stop plan for the fastest.{" "}
+            <a className="link" href={href("replay", { race: raceId, driver })}>Try it against the real race →</a>
           </p>
         </div>
       </div>
