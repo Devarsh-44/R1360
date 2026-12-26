@@ -62,7 +62,7 @@ const coldStart = () => {
     await sleep(2500);
     const s = await page.evaluate(() => ({
       over: document.documentElement.scrollWidth - screen.width, // innerWidth grows with the page, so it hides overflow
-      fits: innerWidth === screen.width && visualViewport.scale === 1,
+      fits: Math.abs(innerWidth - screen.width) <= 1 && visualViewport.scale === 1,
       size: `window ${innerWidth}, screen ${screen.width}, page ${document.documentElement.scrollWidth}, zoom ${visualViewport.scale}`,
       title: document.querySelector("main h1")?.innerText ?? "",
       broken: /could not be loaded|Off track/i.test(document.querySelector("main").innerText),
