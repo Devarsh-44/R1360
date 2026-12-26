@@ -8,9 +8,12 @@ const PKG = "io.github.devarsh44.ri360";
 const MIN_WEBVIEW = 111; // android.minWebViewVersion in capacitor.config.ts
 const [apk, shots] = process.argv.slice(2);
 fs.mkdirSync(shots, { recursive: true });
-const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 1 << 26 });
+const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 1 << 28 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const shoot = (name) => fs.writeFileSync(`${shots}/${name}.png`, execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 1 << 26 }));
+
+// The whole device log, kept with the screenshots: shows whether Android restarted, killed or crashed the app.
+const saveLog = () => { try { fs.writeFileSync(`${shots}/logcat.txt`, adb("logcat", "-d", "-b", "main,system,crash,events")); } catch { /* emulator gone */ } };
 
 const failed = [];
 const check = (name, ok, detail = "") => {
@@ -112,6 +115,7 @@ const coldStart = () => {
   adb("shell", "svc", "wifi", "enable");
   adb("shell", "svc", "data", "enable");
 
+  saveLog();
   const log = adb("logcat", "-d");
   check("no crashes or freezes", !!running() && !new RegExp(`FATAL EXCEPTION[\\s\\S]{0,300}${PKG}|ANR in ${PKG}`).test(log));
   check("no script errors", errors.length === 0, errors.slice(0, 3).join(" | "));
@@ -122,6 +126,7 @@ const coldStart = () => {
   console.log(failed.length ? `\n${failed.length} check(s) failed: ${failed.join(", ")}` : "\nAll checks passed");
   process.exit(failed.length ? 1 : 0);
 })().catch((e) => {
+  saveLog();
   try { shoot("99-failure"); } catch { /* emulator gone */ }
   try { console.log(adb("logcat", "-d", "-t", "300").split("\n").filter((l) => /AndroidRuntime|chromium|Capacitor|FATAL/.test(l)).slice(-40).join("\n")); } catch { /* same */ }
   console.error("FAIL ", e);
