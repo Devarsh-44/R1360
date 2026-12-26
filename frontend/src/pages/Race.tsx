@@ -335,7 +335,7 @@ function Classification({ race, a, b, onPick, fastest }: { race: RaceT; a: strin
         </div>
         <Seg label="Sort by" value={sort} onChange={setSort} options={[["pos", "Result"], ["pace", "Pace"], ["best", "Best lap"], ["gained", "Places gained"]]} />
       </div>
-      <div className="table-scroll">
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Race results table">
         <table className="ri-table">
           <thead>
             <tr>
@@ -356,7 +356,7 @@ function Classification({ race, a, b, onPick, fastest }: { race: RaceT; a: strin
                 <tr key={d.code} className={`clickable ${d.code === a || d.code === b ? "is-focus" : ""}`} onClick={() => onPick(d.code)}>
                   <td className="num">{d.pos}</td>
                   <td>
-                    <span style={{ color: d.code === a ? "var(--race-red)" : d.code === b ? "var(--petrol)" : undefined }}>
+                    <span style={{ color: d.code === a ? "var(--race-red-strong)" : d.code === b ? "var(--petrol)" : undefined }}>
                       <DriverTag d={d} />
                     </span>
                   </td>
@@ -393,7 +393,7 @@ function Sectors({ race, A, B }: { race: RaceT; A: RaceDriver; B: RaceDriver }) 
     <div className="ri-card">
       <div className="title">Best sectors</div>
       <div className="caption">Each driver's quickest time in each sector. The sum is their theoretical best lap.</div>
-      <div className="table-scroll" style={{ marginTop: 16 }}>
+      <div className="table-scroll" style={{ marginTop: 16 }} tabIndex={0} role="region" aria-label="Best sectors table">
         <table className="ri-table">
           <thead>
             <tr>

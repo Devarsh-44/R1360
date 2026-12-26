@@ -256,7 +256,7 @@ function LabView({ race, driverCode }: { race: Race; driverCode: string | null }
 
         <div className="ri-card">
           <div className="title">The equation behind it</div>
-          <p className="mono" style={{ marginTop: 12, fontSize: 13, lineHeight: "22px", overflowX: "auto", whiteSpace: "nowrap" }}>
+          <p className="mono" tabIndex={0} style={{ marginTop: 12, fontSize: 13, lineHeight: "22px", overflowX: "auto", whiteSpace: "nowrap" }}>
             lap = {base.toFixed(2)} + {m.fuel.toFixed(3)} × laps_left {comps.map((c) => `+ [${c}] (${(m.offset[c] ?? 0).toFixed(2)} + ${m.deg[c]!.toFixed(3)} × age)`).join(" ")}
           </p>
           <p className="caption" style={{ marginTop: 8 }}>

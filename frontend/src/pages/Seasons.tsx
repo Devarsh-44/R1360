@@ -53,7 +53,7 @@ export function Seasons({ index, year: y }: { index: Index; year: number | null 
           </div>
           <Seg label="Colour by" value={mode} onChange={setMode} options={[["pos", "Result"], ["pace", "Pace"]]} />
         </div>
-        <div className="table-scroll">
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="Season results table">
           <table className="ri-table heat">
             <thead>
               <tr>

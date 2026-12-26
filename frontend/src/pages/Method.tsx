@@ -64,7 +64,7 @@ export function Method({ index }: { index: Index }) {
         <section className="prose">
           <h2 className="headline">3 · Model</h2>
           <p>For every race, ordinary least squares fits one equation to all clean laps:</p>
-          <p className="mono" style={{ background: "var(--surface-sunken)", padding: "12px 16px", borderRadius: 6, fontSize: 13, overflowX: "auto", whiteSpace: "nowrap" }}>
+          <p className="mono" tabIndex={0} style={{ background: "var(--surface-sunken)", padding: "12px 16px", borderRadius: 6, fontSize: 13, overflowX: "auto", whiteSpace: "nowrap" }}>
             lap = driver + fuel × laps_left + compound + deg[compound] × tyre_age
           </p>
           <p>
