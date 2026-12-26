@@ -27,6 +27,17 @@ const coldStart = () => {
 };
 
 (async () => {
+  // A freshly started emulator is still setting itself up: it restarts open apps, and its own home screen can
+  // freeze and put a "not responding" window on top that swallows the back button. Hide those windows and wait
+  // for it to settle. A freeze or crash of this app is still caught, from the log, at the end.
+  adb("shell", "settings", "put", "global", "hide_error_dialogs", "1");
+  const changes = () => adb("logcat", "-d", "-b", "events").split("\n").filter((l) => l.includes("configuration_changed")).length;
+  for (let i = 0, quiet = 0, last = -1; i < 18 && quiet < 3; i++) {
+    const now = changes();
+    quiet = now === last ? quiet + 1 : 0;
+    last = now;
+    await sleep(5000);
+  }
   adb("install", "-r", apk);
   adb("logcat", "-c");
   let device;
@@ -104,13 +115,19 @@ const coldStart = () => {
   adb("shell", "svc", "wifi", "disable");
   adb("shell", "svc", "data", "disable");
   await sleep(4000);
-  const cold = coldStart();
-  page = await open();
-  listen(page);
-  await page.waitForSelector("main h1", { timeout: 15000 });
+  // Five launches, because a crash while starting may not happen every time.
+  const colds = [];
+  for (let i = 0; i < 5; i++) {
+    colds.push(coldStart());
+    page = await open();
+    listen(page);
+    await page.waitForSelector("main h1", { timeout: 15000 });
+    await sleep(2000);
+    if (!running()) throw new Error(`the app closed itself after offline launch ${i + 1}`);
+  }
   await page.evaluate(() => { location.hash = "#/race/160"; });
   await sleep(2500);
-  check("works with no network", /Grand Prix/i.test(await page.evaluate(() => document.querySelector("main h1")?.innerText ?? "")), `activity in ${cold} ms`);
+  check("works with no network", /Grand Prix/i.test(await page.evaluate(() => document.querySelector("main h1")?.innerText ?? "")), `5 launches, activity in ${colds.join(", ")} ms`);
   shoot("04-offline");
   adb("shell", "svc", "wifi", "enable");
   adb("shell", "svc", "data", "enable");
