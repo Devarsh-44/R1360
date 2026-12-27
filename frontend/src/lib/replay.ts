@@ -279,10 +279,15 @@ export function gapToRival(ctx: ReplayContext, rival: RaceDriver, delta?: number
 }
 
 /**
- * Search every one-, two- and three-stop plan for the one that would have finished furthest up the
- * road. With hindsight it knows when the safety cars came; without it, it plans for a green race
- * and the plan is then replayed against what really happened. No tyre is run much longer
- * than somebody managed in this race, and the team's own compounds win ties.
+ * Find the one-, two- or three-stop plan that would have finished furthest up the road. With
+ * hindsight it knows when the safety cars came; without it, it plans for a green race and the plan
+ * is then replayed against what really happened. No tyre is run much longer than somebody managed
+ * in this race, and the team's own compounds win ties.
+ *
+ * Built stint by stint: the cheapest way to reach a stop on lap `p` only depends on the stint number,
+ * the compound and whether two compounds have been used, so each of those is worked out once instead
+ * of once per plan. Same result as trying every plan (scripts/replay-search.test.mjs checks it), but
+ * the work grows with laps² rather than laps³, which froze the page on long races.
  */
 export function bestCall(ctx: ReplayContext, hindsight: boolean, maxStops = 3): ReplayResult | null {
   const m = ctx.model;
@@ -290,64 +295,69 @@ export function bestCall(ctx: ReplayContext, hindsight: boolean, maxStops = 3): 
   if (comps.length < 2) return null;
   const L = ctx.laps;
   // prefix sums over green laps of 1 and of the lap number make any stint's tyre cost O(1)
-  const G = new Float64Array(L + 1), K = new Float64Array(L + 1);
+  const G = new Float64Array(L + 1), K = new Float64Array(L + 1), stop = new Float64Array(L + 1);
   for (let l = 1; l <= L; l++) {
     const green = hindsight && ctx.neutral[l] ? 0 : 1;
     G[l] = G[l - 1] + green;
     K[l] = K[l - 1] + green * l;
+    if (l < L) stop[l] = pitCost(l, ctx.pitLoss, ctx.neutral, hindsight); // the flag is not a stop
   }
-  const age = (i: number, c: Compound) => (ctx.actual[i]?.c === c ? ctx.actual[i].age : 1);
-  const limit: Partial<Record<Compound, number>> = Object.fromEntries(comps.map((c) => [c, tyreLimit(ctx, c)]));
-  // tyre cost of a stint on compound c over laps from..to with first-lap age a
-  const stint = (c: Compound, from: number, to: number, a: number) => {
-    const g = G[to] - G[from - 1];
-    if (a + to - from > limit[c]!) return Infinity;
-    return (m.offset[c] ?? 0) * g + (m.deg[c] ?? 0) * ((a - from) * g + (K[to] - K[from - 1]));
-  };
-  const pc = new Float64Array(L + 1);
-  for (let l = 1; l <= L; l++) pc[l] = pitCost(l, ctx.pitLoss, ctx.neutral, hindsight);
 
-  let best = Infinity;
-  let plan: PlanStint[] | null = null;
-  const seqs: Compound[][] = [];
-  const grow = (s: Compound[]) => {
-    if (s.length > 1 && new Set(s).size >= 2) seqs.push(s);
-    if (s.length <= maxStops) for (const c of comps) grow([...s, c]);
-  };
-  grow([]);
+  // cost[at(i, c, two, p)]: cheapest way to end stint i on compound c at lap p; two = 1 once two
+  // compounds have been used. from[] remembers the state the stint before it ended in.
+  const C = comps.length, stints = maxStops + 1;
+  const at = (i: number, c: number, two: number, p: number) => ((i * C + c) * 2 + two) * (L + 1) + p;
+  const cost = new Float64Array(at(stints, 0, 0, 0)).fill(Infinity);
+  const from = new Int32Array(cost.length).fill(-1);
+  let best = Infinity, end = -1;
 
-  for (const seq of seqs) {
-    const n = seq.length;
-    const a = seq.map((c, i) => age(i, c));
-    const tie = 0.02 * seq.filter((c, i) => ctx.actual[i]?.c !== c).length;
-    if (n === 2) {
-      for (let p1 = MIN_STINT; p1 <= L - MIN_STINT; p1++) {
-        const cost = tie + stint(seq[0], 1, p1, a[0]) + pc[p1] + stint(seq[1], p1 + 1, L, a[1]);
-        if (cost < best) { best = cost; plan = [{ c: seq[0], laps: p1 }, { c: seq[1], laps: L - p1 }]; }
-      }
-    } else if (n === 3) {
-      for (let p1 = MIN_STINT; p1 <= L - 2 * MIN_STINT; p1++) {
-        const c1 = tie + stint(seq[0], 1, p1, a[0]) + pc[p1];
-        for (let p2 = p1 + MIN_STINT; p2 <= L - MIN_STINT; p2++) {
-          const cost = c1 + stint(seq[1], p1 + 1, p2, a[1]) + pc[p2] + stint(seq[2], p2 + 1, L, a[2]);
-          if (cost < best) { best = cost; plan = [{ c: seq[0], laps: p1 }, { c: seq[1], laps: p2 - p1 }, { c: seq[2], laps: L - p2 }]; }
-        }
-      }
-    } else if (n === 4) {
-      for (let p1 = MIN_STINT; p1 <= L - 3 * MIN_STINT; p1++) {
-        const c1 = tie + stint(seq[0], 1, p1, a[0]) + pc[p1];
-        for (let p2 = p1 + MIN_STINT; p2 <= L - 2 * MIN_STINT; p2++) {
-          const c2 = c1 + stint(seq[1], p1 + 1, p2, a[1]) + pc[p2];
-          if (c2 >= best) continue;
-          for (let p3 = p2 + MIN_STINT; p3 <= L - MIN_STINT; p3++) {
-            const cost = c2 + stint(seq[2], p2 + 1, p3, a[2]) + pc[p3] + stint(seq[3], p3 + 1, L, a[3]);
-            if (cost < best) { best = cost; plan = [{ c: seq[0], laps: p1 }, { c: seq[1], laps: p2 - p1 }, { c: seq[2], laps: p3 - p2 }, { c: seq[3], laps: L - p3 }]; }
+  for (let i = 0; i < stints; i++) {
+    for (let c = 0; c < C; c++) {
+      const own = ctx.actual[i]?.c === comps[c];
+      const age = own ? ctx.actual[i].age : 1;
+      const tie = own ? 0 : 0.02;
+      const offset = m.offset[comps[c]] ?? 0, deg = m.deg[comps[c]] ?? 0;
+      const limit = tyreLimit(ctx, comps[c]);
+      for (let p = MIN_STINT * (i + 1); p <= L; p++) {
+        if (p < L && p > L - MIN_STINT) continue; // no room for another stint
+        // q = lap of the stop before this stint (0 = the start)
+        const oldest = p + age - 1 - limit;
+        const last = i === 0 ? 0 : p - MIN_STINT;
+        for (let q = Math.max(i * MIN_STINT, oldest); q <= last; q++) {
+          const g = G[p] - G[q];
+          const stint = tie + stop[p] + offset * g + deg * ((age - q - 1) * g + K[p] - K[q]);
+          if (i === 0) {
+            cost[at(0, c, 0, p)] = stint;
+            continue;
+          }
+          for (let b = 0; b < C; b++) {
+            for (let two = 0; two < 2; two++) {
+              const before = at(i - 1, b, two, q);
+              const here = at(i, c, two || b !== c ? 1 : 0, p);
+              if (cost[before] + stint < cost[here]) {
+                cost[here] = cost[before] + stint;
+                from[here] = before;
+              }
+            }
           }
         }
       }
+      const done = at(i, c, 1, L);
+      if (cost[done] < best) {
+        best = cost[done];
+        end = done;
+      }
     }
   }
-  return plan ? replay(ctx, plan) : null;
+  if (end < 0) return null;
+
+  // walk back from the flag to the start
+  const plan: PlanStint[] = [];
+  for (let k = end; k >= 0; k = from[k]) {
+    const start = from[k] < 0 ? 0 : from[k] % (L + 1);
+    plan.unshift({ c: comps[Math.floor(k / (2 * (L + 1))) % C], laps: (k % (L + 1)) - start });
+  }
+  return replay(ctx, plan);
 }
 
 /** "M22-H49" <-> plan, for shareable links. */
